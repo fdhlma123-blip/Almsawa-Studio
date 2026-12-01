@@ -1,0 +1,34 @@
+{
+  "title": "قوالب: دردشة وإحصاء ومقارنة",
+  "fps": 30,
+  "size": [1080, 1920],
+  "narration": "اسأل المساعد فيجيبك فورا. خمسة وتسعون بالمئة أسرع من البحث اليدوي. الطريقة القديمة بطيئة والجديدة سريعة.",
+  "scenes": [
+    {
+      "scene": "ask", "template": "chat-ui",
+      "voice": { "from_word": "w1", "to_word": "w4" },
+      "elements": [
+        { "id": "c1", "type": "chat", "preset": "none", "step": 0.9, "at": { "word": "اسأل" },
+          "messages": [ { "side": "me", "text": "كيف أحذف صورة؟" }, { "side": "them", "text": "اضغط مطولًا ثم احذف." } ] }
+      ],
+      "transition_out": { "preset": "flash_white", "duration": 0.3 }
+    },
+    {
+      "scene": "stat", "template": "statistics",
+      "voice": { "from_word": "w5", "to_word": "w11" },
+      "elements": [
+        { "id": "s1", "type": "stat", "preset": "none", "value": 95, "suffix": "%", "label": "أسرع من البحث اليدوي", "duration": 1.6, "at": { "word": "خمسة" } }
+      ],
+      "camera": { "preset": "push_in", "amount": 0.05 }
+    },
+    {
+      "scene": "compare", "template": "comparison",
+      "voice": { "from_word": "w12", "to_word": "w16" },
+      "elements": [
+        { "id": "cmp", "type": "compare", "preset": "none", "at": { "word": "الطريقة" },
+          "left": { "title": "الطريقة القديمة", "text": "بطيئة وتحتاج وقتًا" },
+          "right": { "title": "الطريقة الجديدة", "text": "سريعة وآلية" } }
+      ]
+    }
+  ]
+}

@@ -83,6 +83,9 @@ def build(content, asr):
             if el["start"] < s0 - 0.5 or el["start"] > s1 + pad:
                 el["warning"] = "anchor outside scene range"
         scenes.append(sc2)
+    for cur, nxt in zip(scenes, scenes[1:]):      # scenes must never overlap on screen
+        if cur["end"] > nxt["start"]:
+            cur["end"] = nxt["start"]
     return {"fps": content.get("fps", 30), "size": content.get("size", [1080, 1920]),
             "duration": round(max(s["end"] for s in scenes), 3), "words": words, "scenes": scenes,
             "unmatched": [w["id"] for w in words if not w["matched"]]}

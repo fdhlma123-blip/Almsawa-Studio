@@ -3,8 +3,8 @@ Arabic motion-graphics video engine: `content.json` + `voice.wav` -> `words.json
 
 ## Status (Phases 1-2 + first templates)
 Working and tested: Arabic-aware alignment (`tools/align.py`), word-anchored scene timing, MP4 quality gate (`verify/verify_video.py`), asset/font validators, GitHub Actions skeleton with the Ubuntu 24.04 Chrome sandbox fix.
-Also working: deterministic motion presets (`engine/presets.js`), seekable runtime (`engine/runtime.js`), templates `big-statement` and `phone-ui`, word-by-word RTL captions, `flash_white` transition, `push_in` camera, composition builder and frame renderer (Playwright + FFmpeg) that produced a verified 1080x1920 H.264 demo.
-NOT built yet: templates 3-16, charts/diagrams, shader transitions, GSAP SplitText (the pure-JS presets cover word-level motion), HyperFrames/givemotion bake-off, real Tabler/Lucide icon import, Arabic fonts (demo used DejaVu Sans).
+Also working: deterministic motion presets (`engine/presets.js`), seekable runtime (`engine/runtime.js`), templates `big-statement`, `phone-ui`, `chat-ui`, `statistics` (animated counter), `comparison`, word-by-word RTL captions, `flash_white` transition, `push_in` camera, composition builder and frame renderer (Playwright + FFmpeg) that produced a verified 1080x1920 H.264 demo.
+NOT built yet: templates (Browser UI, Timeline, Data Chart, Process, Before/After, Flow, Map, Code, AI interface, Hook, Outro), charts/diagrams, shader transitions, GSAP SplitText (the pure-JS presets cover word-level motion), HyperFrames/givemotion bake-off, real Tabler/Lucide icon import, Arabic fonts (demo used DejaVu Sans).
 
 ## Try it
 ```

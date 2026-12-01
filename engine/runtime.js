@@ -4,6 +4,7 @@
   const TL = window.__TIMELINE__, ICONS = window.__ICONS__ || {};
   const stage = document.getElementById('stage');
   const reg = { scenes: [], elements: [] };
+  const oc = p => 1 - Math.pow(1 - p, 3);
 
   function el(tag, cls, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (parent) parent.appendChild(e); return e; }
 
@@ -22,7 +23,25 @@
     } else if (spec.type === 'icon') {
       fx.innerHTML = ICONS[spec.id] || '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
     }
-    return { spec, wrap, fx, words, start: spec.start, dur: spec.duration || 0.8 };
+    let update = null;
+    if (spec.type === 'chat') {
+      fx.classList.add('chat'); const step = spec.step || 0.7;
+      const bubs = spec.messages.map(m => { const b = el('div', 'bubble ' + (m.side || 'them'), fx); b.setAttribute('dir', 'rtl'); b.textContent = m.text; return b; });
+      update = t => bubs.forEach((b, i) => { const p = clamp((t - spec.start - i * step) / 0.45); b.style.opacity = p <= 0 ? 0 : oc(p); b.style.transform = `translateY(${40 * (1 - p)}px) scale(${0.9 + 0.1 * p})`; });
+    } else if (spec.type === 'stat') {
+      fx.classList.add('stat'); const num = el('div', 'num', fx); const lab = el('div', 'lab', fx);
+      lab.setAttribute('dir', 'rtl'); lab.textContent = spec.label || '';
+      const toAr = x => String(x).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+      update = t => { const p = clamp((t - spec.start) / (spec.duration || 1.2)); let txt = String(Math.round(spec.value * oc(p)));
+        if (spec.digits === 'arabic') txt = toAr(txt);
+        num.textContent = ''; const b = document.createElement('bdi'); b.setAttribute('dir', 'ltr'); b.textContent = (spec.prefix || '') + txt + (spec.suffix || ''); num.appendChild(b); };
+    } else if (spec.type === 'compare') {
+      fx.classList.add('compare');
+      const cards = ['left', 'right'].map(k => { const c = el('div', 'card ' + k, fx); c.setAttribute('dir', 'rtl');
+        const h = el('div', 'ct', c); h.textContent = spec[k].title; const d = el('div', 'cd', c); d.textContent = spec[k].text; return c; });
+      update = t => cards.forEach((c, i) => { const st = presets.scale_in(clamp((t - spec.start - i * 0.35) / 0.5)); c.style.opacity = st.o; c.style.transform = `scale(${st.s})`; });
+    }
+    return { spec, wrap, fx, words, update, start: spec.start, dur: spec.duration || 0.8 };
   }
 
   function buildScene(sc) {
@@ -61,6 +80,7 @@
       els.forEach(e => {
         const p = clamp((t - e.start) / e.dur);
         if (t < e.start) { e.fx.style.opacity = 0; if (e.words) e.words.forEach(w => w.style.opacity = 0); return; }
+        if (e.update) { e.fx.style.opacity = 1; e.fx.style.transform = ''; e.update(t); return; }
         const pr = presets[e.spec.preset] || presets.none;
         if (e.words && e.spec.preset === 'kinetic_rise') {
           e.fx.style.opacity = 1; e.fx.style.transform = '';
@@ -75,7 +95,9 @@
     });
     flash.style.opacity = flashO;
     capEls.forEach(({ ch, d, ws }) => {
-      const on = t >= ch[0].start - 0.05 && t <= ch[ch.length - 1].end + 0.25;
+      const idx = capEls.findIndex(c => c.d === d), nxt = capEls[idx + 1];
+      const hideAt = Math.min(ch[ch.length - 1].end + 0.25, nxt ? nxt.ch[0].start - 0.05 : Infinity);   // never show two chunks at once
+      const on = t >= ch[0].start - 0.05 && t < hideAt;
       d.style.display = on ? 'block' : 'none';
       if (on) ws.forEach((s, i) => s.classList.toggle('active', t >= ch[i].start && t < ch[i].end + 0.05));
     });

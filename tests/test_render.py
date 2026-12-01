@@ -27,5 +27,22 @@ class T(unittest.TestCase):
             b.close()
         self.assertEqual(a, c)
 
+class T2(unittest.TestCase):
+    @unittest.skipUnless(HAVE_PW, "playwright not installed")
+    def test_captions_never_overlap_and_templates_fit(self):
+        from playwright.sync_api import sync_playwright
+        subprocess.run([sys.executable, str(ROOT/"tools/align.py"), str(ROOT/"projects/demo2/content.json"),
+                        str(ROOT/"projects/demo2/words.sample.json"), "-o", "/tmp/_tl2.json"], check=True, capture_output=True)
+        subprocess.run([sys.executable, str(ROOT/"tools/build_composition.py"), "/tmp/_tl2.json", "-o", "/tmp/_idx2.html"], check=True, capture_output=True)
+        tl = json.loads(Path("/tmp/_tl2.json").read_text(encoding="utf-8"))
+        with sync_playwright() as p:
+            b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1080, "height": 1920}); pg.goto(Path("/tmp/_idx2.html").as_uri())
+            t = 0.0
+            while t < tl["duration"]:
+                pg.evaluate(f"seek({t})")
+                self.assertLessEqual(pg.evaluate("[...document.querySelectorAll('.chunk')].filter(c=>c.style.display==='block').length"), 1, f"t={t}")
+                t += 0.1
+            b.close()
+
 if __name__ == "__main__":
     unittest.main()

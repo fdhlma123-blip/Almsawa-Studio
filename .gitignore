@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+# generated per project
+projects/*/index.html
+projects/*/timeline.json
+projects/*/words.json
+projects/*/*.mp4
+projects/*/report.json
+projects/*/thumbnail.png
+*.layout.json

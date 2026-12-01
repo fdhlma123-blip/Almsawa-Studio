@@ -24,7 +24,7 @@
       "required": ["id", "type", "preset", "at"],
       "properties": {
         "id": {"type": "string"},
-        "type": {"enum": ["text", "icon", "mockup", "shape", "chart", "image", "code"]},
+        "type": {"enum": ["text", "icon", "mockup", "shape", "chart", "image", "code", "chat", "stat", "compare"]},
         "text": {"type": "string"},
         "split": {"enum": ["none", "words", "chars"], "default": "words"},
         "asset": {"type": "string", "pattern": "^(local|tabler|lucide|simple):.+"},

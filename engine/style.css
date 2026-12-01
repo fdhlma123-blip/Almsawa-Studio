@@ -29,3 +29,21 @@ html, body { width: 1080px; height: 1920px; background: #000; overflow: hidden; 
 .cw.active { color: #0b1020; background: var(--accent); }
 .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 .tpl-phone-ui .el-text { order: 0; } .tpl-phone-ui .el-mockup { order: 1; }
+/* chat-ui */
+.tpl-chat-ui .scene-inner { justify-content: center; padding: 0 70px; }
+.chat { width: 940px; display: flex; flex-direction: column; gap: 34px; }
+.bubble { max-width: 78%; padding: 36px 44px; border-radius: 48px; font-size: 62px; font-weight: 700; line-height: 1.5; }
+.bubble.me { align-self: flex-start; background: var(--accent); color: #0b1020; border-top-right-radius: 12px; }
+.bubble.them { align-self: flex-end; background: #26345c; color: #fff; border-top-left-radius: 12px; }
+/* statistics */
+.tpl-statistics .scene-inner { justify-content: center; padding: 0 70px; }
+.stat { text-align: center; }
+.stat .num { font-family: var(--font-en); font-size: 300px; font-weight: 800; color: var(--accent); line-height: 1.1; }
+.stat .lab { font-size: 78px; font-weight: 800; line-height: 1.5; }
+/* comparison */
+.tpl-comparison .scene-inner { justify-content: center; padding: 0 50px; }
+.compare { display: flex; flex-direction: column; gap: 50px; width: 960px; }
+.card { padding: 56px 60px; border-radius: 54px; background: #1b2a4a; }
+.card .ct { font-size: 84px; font-weight: 800; margin-bottom: 14px; }
+.card .cd { font-size: 60px; line-height: 1.5; color: var(--muted); }
+.card.left { opacity: .9; } .card.left .ct { color: #ff5470; } .card.right { background: #17365a; border: 6px solid var(--accent); } .card.right .ct { color: var(--accent); }
