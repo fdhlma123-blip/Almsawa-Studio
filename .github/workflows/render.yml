@@ -100,11 +100,6 @@ jobs:
           P=projects/${{ inputs.project }}
           [ -f "$P/final.mp4" ] && ffmpeg -y -v error -ss 1.0 -i $P/final.mp4 -frames:v 1 $P/thumbnail.png || true
 
-      # Optional bake-off: only runs if the other engine is requested and index.html is HyperFrames/givemotion-compatible.
-      - name: Bake-off engine (experimental)
-        if: ${{ inputs.engine != 'none' && false }}
-        run: echo "TODO Phase 10: render same scene with HyperFrames/givemotion and compare time + Arabic quality"
-
       - uses: actions/upload-artifact@v4
         if: always()
         with:
