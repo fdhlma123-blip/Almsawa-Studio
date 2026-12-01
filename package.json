@@ -1,0 +1,13 @@
+{
+  "name": "motion-engine-fm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Arabic motion-graphics video engine (content.json -> timeline.json -> MP4)",
+  "scripts": {
+    "test": "python3 -m unittest discover -s tests -v",
+    "align:demo": "python3 tools/align.py projects/demo/content.json projects/demo/words.sample.json -o projects/demo/timeline.json"
+  },
+  "dependencies": {
+    "gsap": "3.15.0"
+  }
+}

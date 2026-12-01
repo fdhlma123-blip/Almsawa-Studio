@@ -1,0 +1,98 @@
+name: render
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: "folder name under projects/"
+        required: true
+        default: demo
+      engine:
+        description: "renderer for the bake-off"
+        type: choice
+        options: [hyperframes, givemotion]
+        default: hyperframes
+
+env:
+  # TODO(bake-off): pin exact versions after the first successful run.
+  HYPERFRAMES_VERSION: latest
+  GIVEMOTION_VERSION: latest
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        env: { GIT_LFS_SKIP_SMUDGE: "1" }
+
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+
+      - name: System deps (FFmpeg, fontconfig)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-noto-core
+          mkdir -p ~/.fonts && cp -r fonts/* ~/.fonts/ 2>/dev/null || true
+          fc-cache -f
+
+      # Ubuntu 24.04 restricts unprivileged user namespaces via AppArmor -> Chrome "No usable sandbox".
+      # Documented fix: Chromium docs/security/apparmor-userns-restrictions.md
+      - name: Allow Chrome sandbox (Ubuntu 24.04)
+        run: |
+          if [ "$(lsb_release -rs)" = "24.04" ]; then
+            echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns
+          fi
+
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Validate project
+        run: python3 verify/check_assets.py projects/${{ inputs.project }}/content.json
+
+      - name: Validate fonts
+        run: bash verify/check_fonts.sh
+        continue-on-error: true   # remove once fonts/ is populated (Cairo, Noto Naskh Arabic, Inter)
+
+      - name: Word timestamps
+        run: |
+          P=projects/${{ inputs.project }}
+          if [ -f "$P/voice.wav" ]; then
+            # multilingual model + explicit language (default small.en silently translates non-English audio)
+            npx --yes hyperframes@$HYPERFRAMES_VERSION transcribe "$P/voice.wav" --model small --language ar
+            # TODO: copy the produced transcript to $P/words.json (confirm output path on first run)
+          fi
+          [ -f "$P/words.json" ] || cp "$P/words.sample.json" "$P/words.json"
+
+      - name: Build timeline
+        run: python3 tools/align.py projects/${{ inputs.project }}/content.json projects/${{ inputs.project }}/words.json -o projects/${{ inputs.project }}/timeline.json
+
+      - name: Render
+        run: |
+          P=projects/${{ inputs.project }}
+          if [ -f "$P/index.html" ]; then
+            if [ "${{ inputs.engine }}" = "hyperframes" ]; then
+              (cd "$P" && npx --yes hyperframes@$HYPERFRAMES_VERSION check && npx --yes hyperframes@$HYPERFRAMES_VERSION render)
+            else
+              (cd "$P" && npx --yes givemotion@$GIVEMOTION_VERSION check && npx --yes givemotion@$GIVEMOTION_VERSION render)
+            fi
+          else
+            echo "::notice::No $P/index.html yet (Phase 3-4 builds the templates). Skipping render."
+          fi
+
+      - name: Verify video
+        run: |
+          P=projects/${{ inputs.project }}
+          V=$(find "$P" -name '*.mp4' | head -n1)
+          if [ -n "$V" ]; then python3 verify/verify_video.py "$V" --timeline "$P/timeline.json" --report "$P/report.json"; else echo "no mp4 to verify"; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ inputs.project }}-${{ inputs.engine }}
+          path: |
+            projects/${{ inputs.project }}/*.mp4
+            projects/${{ inputs.project }}/timeline.json
+            projects/${{ inputs.project }}/report.json
+          if-no-files-found: warn

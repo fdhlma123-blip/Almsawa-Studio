@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Motion-engine-FM content.json",
+  "type": "object",
+  "required": ["narration", "scenes"],
+  "properties": {
+    "title": {"type": "string"},
+    "fps": {"type": "integer", "default": 30},
+    "size": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2, "default": [1080, 1920]},
+    "narration": {"type": "string", "description": "Full diacritized script. Source of truth for display text."},
+    "scenes": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/scene"}}
+  },
+  "$defs": {
+    "anchor": {
+      "type": "object",
+      "properties": {
+        "word": {"type": "string"}, "word_id": {"type": "string"}, "time": {"type": "number"},
+        "nth": {"type": "integer", "minimum": 1}, "offset": {"type": "number"}
+      },
+      "minProperties": 1
+    },
+    "element": {
+      "type": "object",
+      "required": ["id", "type", "preset", "at"],
+      "properties": {
+        "id": {"type": "string"},
+        "type": {"enum": ["text", "icon", "mockup", "shape", "chart", "image", "code"]},
+        "text": {"type": "string"},
+        "split": {"enum": ["none", "words", "chars"], "default": "words"},
+        "asset": {"type": "string", "pattern": "^(local|tabler|lucide|simple):.+"},
+        "preset": {"type": "string"},
+        "at": {"$ref": "#/$defs/anchor"},
+        "duration": {"type": "number", "default": 0.8}
+      }
+    },
+    "scene": {
+      "type": "object",
+      "required": ["scene", "template", "elements"],
+      "properties": {
+        "scene": {"type": "string"},
+        "template": {"type": "string"},
+        "voice": {"type": "object", "properties": {"from_word": {"type": "string"}, "to_word": {"type": "string"}}},
+        "tail": {"type": "number", "default": 0.3},
+        "background": {"type": "object"},
+        "camera": {"type": "object"},
+        "elements": {"type": "array", "items": {"$ref": "#/$defs/element"}},
+        "transition_out": {"type": "object", "properties": {"preset": {"type": "string"}, "duration": {"type": "number"}}},
+        "checks": {"type": "object"}
+      }
+    }
+  }
+}
