@@ -1,0 +1,144 @@
+{
+  "title": "تطبيق من هاتفك",
+  "fps": 30,
+  "size": [
+    1080,
+    1920
+  ],
+  "narration": "هل تعلم أنك تستطيع بناء تطبيق كامل من هاتفك فقط؟ اسأل المساعد فيكتب لك الكود فورًا. تسعون بالمئة من الوقت توفره مقارنة بالطريقة التقليدية. الطريقة القديمة تحتاج حاسوبًا وساعات طويلة، والطريقة الجديدة تحتاج هاتفًا وفكرة. ابدأ اليوم وأطلق تطبيقك الأول.",
+  "scenes": [
+    {
+      "scene": "hook",
+      "template": "phone-ui",
+      "voice": {
+        "from_word": "w1",
+        "to_word": "w10"
+      },
+      "elements": [
+        {
+          "id": "t1",
+          "type": "text",
+          "text": "تطبيق كامل من هاتفك؟",
+          "split": "words",
+          "preset": "kinetic_rise",
+          "at": {
+            "word": "هل"
+          }
+        },
+        {
+          "id": "ph",
+          "type": "mockup",
+          "preset": "scale_in",
+          "at": {
+            "word": "هاتفك"
+          }
+        }
+      ],
+      "transition_out": {
+        "preset": "flash_white",
+        "duration": 0.3
+      }
+    },
+    {
+      "scene": "ask",
+      "template": "chat-ui",
+      "voice": {
+        "from_word": "w11",
+        "to_word": "w16"
+      },
+      "elements": [
+        {
+          "id": "c1",
+          "type": "chat",
+          "preset": "none",
+          "step": 0.9,
+          "at": {
+            "word": "اسأل"
+          },
+          "messages": [
+            {
+              "side": "me",
+              "text": "اكتب لي تطبيق مبيعات"
+            },
+            {
+              "side": "them",
+              "text": "تم! هذا هو الكود جاهزًا."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene": "stat",
+      "template": "statistics",
+      "voice": {
+        "from_word": "w17",
+        "to_word": "w24"
+      },
+      "camera": {
+        "preset": "push_in",
+        "amount": 0.05
+      },
+      "elements": [
+        {
+          "id": "s1",
+          "type": "stat",
+          "preset": "none",
+          "value": 90,
+          "suffix": "%",
+          "label": "توفير في الوقت",
+          "duration": 1.6,
+          "at": {
+            "word": "تسعون"
+          }
+        }
+      ]
+    },
+    {
+      "scene": "compare",
+      "template": "comparison",
+      "voice": {
+        "from_word": "w25",
+        "to_word": "w35"
+      },
+      "elements": [
+        {
+          "id": "cmp",
+          "type": "compare",
+          "preset": "none",
+          "at": {
+            "word": "القديمة"
+          },
+          "left": {
+            "title": "الطريقة القديمة",
+            "text": "حاسوب وساعات طويلة"
+          },
+          "right": {
+            "title": "الطريقة الجديدة",
+            "text": "هاتف وفكرة"
+          }
+        }
+      ]
+    },
+    {
+      "scene": "outro",
+      "template": "big-statement",
+      "voice": {
+        "from_word": "w36",
+        "to_word": "w40"
+      },
+      "elements": [
+        {
+          "id": "o1",
+          "type": "text",
+          "text": "ابدأ اليوم",
+          "split": "words",
+          "preset": "kinetic_rise",
+          "at": {
+            "word": "ابدأ"
+          }
+        }
+      ]
+    }
+  ]
+}
