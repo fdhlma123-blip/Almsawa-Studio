@@ -15,8 +15,10 @@ def main():
             if e["id"] in ids: errs.append(f"duplicate element id: {e['id']}")
             ids.add(e["id"])
             a = e.get("asset", "")
-            if a.startswith("local:") and not (base / "assets" / a[6:]).exists():
-                errs.append(f"missing local asset: {a}")
+            if a.startswith("local:"):
+                n = a[6:]; root = Path(__file__).resolve().parent.parent
+                if not ((base / "assets" / n).exists() or (root / "assets/icons/local" / f"{n}.svg").exists()):
+                    errs.append(f"missing local asset: {a}")
             if a.split(":")[0] not in ("", "local", "tabler", "lucide", "simple"):
                 errs.append(f"unknown asset source: {a}")
             if "at" not in e: errs.append(f"element {e['id']} has no 'at' anchor")

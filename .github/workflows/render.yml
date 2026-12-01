@@ -9,8 +9,8 @@ on:
       engine:
         description: "renderer for the bake-off"
         type: choice
-        options: [hyperframes, givemotion]
-        default: hyperframes
+        options: [own, hyperframes, givemotion]
+        default: own
 
 env:
   # TODO(bake-off): pin exact versions after the first successful run.
@@ -68,24 +68,42 @@ jobs:
       - name: Build timeline
         run: python3 tools/align.py projects/${{ inputs.project }}/content.json projects/${{ inputs.project }}/words.json -o projects/${{ inputs.project }}/timeline.json
 
-      - name: Render
+      - name: Install renderer deps (Playwright Chromium)
         run: |
-          P=projects/${{ inputs.project }}
-          if [ -f "$P/index.html" ]; then
-            if [ "${{ inputs.engine }}" = "hyperframes" ]; then
-              (cd "$P" && npx --yes hyperframes@$HYPERFRAMES_VERSION check && npx --yes hyperframes@$HYPERFRAMES_VERSION render)
-            else
-              (cd "$P" && npx --yes givemotion@$GIVEMOTION_VERSION check && npx --yes givemotion@$GIVEMOTION_VERSION render)
-            fi
-          else
-            echo "::notice::No $P/index.html yet (Phase 3-4 builds the templates). Skipping render."
-          fi
+          pip install playwright
+          playwright install --with-deps chromium
 
-      - name: Verify video
+      - name: Build composition
+        run: python3 tools/build_composition.py projects/${{ inputs.project }}/timeline.json -o projects/${{ inputs.project }}/index.html
+
+      - name: Render preview (540x960)
         run: |
           P=projects/${{ inputs.project }}
-          V=$(find "$P" -name '*.mp4' | head -n1)
-          if [ -n "$V" ]; then python3 verify/verify_video.py "$V" --timeline "$P/timeline.json" --report "$P/report.json"; else echo "no mp4 to verify"; fi
+          A=""; [ -f "$P/voice.wav" ] && A="--audio $P/voice.wav"
+          python3 tools/render_frames.py $P/index.html $P/timeline.json --scale 0.5 $A -o $P/preview.mp4
+
+      - name: Render final (1080x1920)
+        run: |
+          P=projects/${{ inputs.project }}
+          A=""; [ -f "$P/voice.wav" ] && A="--audio $P/voice.wav"
+          python3 tools/render_frames.py $P/index.html $P/timeline.json $A -o $P/final.mp4
+
+      - name: Verify final video
+        run: |
+          P=projects/${{ inputs.project }}
+          F=""; [ -f "$P/voice.wav" ] || F="--allow-no-voice"
+          python3 verify/verify_video.py $P/final.mp4 --timeline $P/timeline.json --report $P/report.json $F
+
+      - name: Thumbnail
+        if: always()
+        run: |
+          P=projects/${{ inputs.project }}
+          [ -f "$P/final.mp4" ] && ffmpeg -y -v error -ss 1.0 -i $P/final.mp4 -frames:v 1 $P/thumbnail.png || true
+
+      # Optional bake-off: only runs if the other engine is requested and index.html is HyperFrames/givemotion-compatible.
+      - name: Bake-off engine (experimental)
+        if: ${{ inputs.engine != 'none' && false }}
+        run: echo "TODO Phase 10: render same scene with HyperFrames/givemotion and compare time + Arabic quality"
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -93,6 +111,8 @@ jobs:
           name: ${{ inputs.project }}-${{ inputs.engine }}
           path: |
             projects/${{ inputs.project }}/*.mp4
+            projects/${{ inputs.project }}/thumbnail.png
+            projects/${{ inputs.project }}/final.mp4.layout.json
             projects/${{ inputs.project }}/timeline.json
             projects/${{ inputs.project }}/report.json
           if-no-files-found: warn

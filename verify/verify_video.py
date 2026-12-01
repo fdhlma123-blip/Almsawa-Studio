@@ -26,6 +26,7 @@ def total(pattern, text):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("video"); ap.add_argument("--timeline"); ap.add_argument("--report", default="report.json")
+    ap.add_argument("--allow-no-voice", action="store_true", help="skip loudness/silence checks (preview renders without voice.wav)")
     a = ap.parse_args()
     C, checks = CONFIG, []
 
@@ -52,7 +53,7 @@ def main():
             add("duration_vs_timeline", abs(dur - tl["duration"]) <= C["duration_tol"], f"video {dur:.2f}s vs timeline {tl['duration']}s")
             warn = [e["id"] for s in tl["scenes"] for e in s["elements"] if e.get("warning")]
             add("anchors_in_scene_range", not warn, ",".join(warn))
-        if au:
+        if au and not a.allow_no_voice:
             ad = float(au.get("duration", dur))
             add("av_duration_sync", abs(ad - float(v.get("duration", dur))) <= C["sync_tol"], f"a={ad:.2f}s v={v.get('duration')}s")
             r = run(["ffmpeg", "-hide_banner", "-nostats", "-i", a.video, "-af", "loudnorm=print_format=json", "-vn", "-f", "null", "-"])

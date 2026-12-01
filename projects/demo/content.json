@@ -1,26 +1,72 @@
 {
   "title": "تجربة التزامن",
   "fps": 30,
-  "size": [1080, 1920],
+  "size": [
+    1080,
+    1920
+  ],
   "narration": "تخيّل أنك تحذف صورة من هاتفك. ثم تكتشف أنها اختفت إلى الأبد.",
   "scenes": [
     {
       "scene": "delete-photo",
       "template": "phone-ui",
-      "voice": { "from_word": "w1", "to_word": "w6" },
+      "voice": {
+        "from_word": "w1",
+        "to_word": "w6"
+      },
       "elements": [
-        { "id": "phone", "type": "mockup", "asset": "local:ui/phone.svg", "preset": "scale_in", "at": { "word": "هاتفك" } },
-        { "id": "t1", "type": "text", "text": "تحذف صورة", "split": "words", "preset": "kinetic_rise", "at": { "word": "تحذف" } },
-        { "id": "ic", "type": "icon", "asset": "tabler:trash", "preset": "draw_stroke", "at": { "word": "تحذف", "offset": 0.1 } }
+        {
+          "id": "phone",
+          "type": "mockup",
+          "preset": "scale_in",
+          "at": {
+            "word": "هاتفك"
+          }
+        },
+        {
+          "id": "t1",
+          "type": "text",
+          "text": "تحذف صورة",
+          "split": "words",
+          "preset": "kinetic_rise",
+          "at": {
+            "word": "تحذف"
+          }
+        },
+        {
+          "id": "ic",
+          "type": "icon",
+          "asset": "local:trash",
+          "preset": "draw_stroke",
+          "at": {
+            "word": "تحذف",
+            "offset": 0.1
+          }
+        }
       ],
-      "transition_out": { "preset": "flash_white", "duration": 0.4 }
+      "transition_out": {
+        "preset": "flash_white",
+        "duration": 0.4
+      }
     },
     {
       "scene": "gone",
       "template": "big-statement",
-      "voice": { "from_word": "w7", "to_word": "w11" },
+      "voice": {
+        "from_word": "w7",
+        "to_word": "w11"
+      },
       "elements": [
-        { "id": "t2", "type": "text", "text": "اختفت إلى الأبد", "split": "words", "preset": "kinetic_rise", "at": { "word": "اختفت" } }
+        {
+          "id": "t2",
+          "type": "text",
+          "text": "اختفت إلى الأبد",
+          "split": "words",
+          "preset": "kinetic_rise",
+          "at": {
+            "word": "اختفت"
+          }
+        }
       ]
     }
   ]

@@ -1,0 +1,31 @@
+:root { --bg1:#0b1020; --bg2:#1b2a4a; --fg:#ffffff; --accent:#ffb400; --muted:#9fb0d0;
+        --font-ar: "Cairo","Noto Naskh Arabic","DejaVu Sans",sans-serif; --font-en: "Inter","DejaVu Sans",sans-serif; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1080px; height: 1920px; background: #000; overflow: hidden; }
+#stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; direction: rtl; color: var(--fg);
+         font-family: var(--font-ar); background: radial-gradient(circle at 50% 30%, var(--bg2), var(--bg1) 70%); }
+.scene { position: absolute; inset: 0; display: none; }
+.scene-inner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; transform-origin: 50% 50%; }
+.el { position: relative; }
+.fx { will-change: transform, opacity; }
+.el-text .fx { text-align: center; font-weight: 800; line-height: 1.55; text-wrap: balance; }
+.el-text .w { display: inline-block; }
+.tpl-big-statement .scene-inner { justify-content: center; padding: 0 90px; }
+.tpl-big-statement .el-text .fx { font-size: 128px; }
+.tpl-phone-ui .scene-inner { justify-content: flex-start; padding: 230px 80px 0; gap: 70px; }
+.tpl-phone-ui .el-text .fx { font-size: 104px; color: var(--accent); }
+.phone { width: 520px; height: 960px; border-radius: 76px; background: #0e1424; border: 10px solid #2b3a63; position: relative; box-shadow: 0 40px 120px rgba(0,0,0,.55); }
+.notch { position: absolute; top: 18px; left: 50%; width: 150px; height: 30px; border-radius: 20px; background: #05070f; transform: translateX(-50%); }
+.screen { position: absolute; inset: 70px 22px 28px; border-radius: 36px; background: #1c2542; overflow: hidden; }
+.photo { position: absolute; inset: 60px 40px 200px; border-radius: 24px; background: linear-gradient(135deg, #36d1dc, #5b86e5); }
+.bar { position: absolute; left: 40px; right: 40px; bottom: 70px; height: 36px; border-radius: 18px; background: #2f3b66; }
+.tpl-phone-ui .el-icon { position: absolute; left: 50%; top: 1030px; width: 0; height: 0; }
+.tpl-phone-ui .el-icon .fx { position: absolute; left: -110px; top: -110px; width: 220px; height: 220px; color: #ff5470;
+                              background: rgba(10,14,28,.78); border-radius: 50%; padding: 40px; }
+.el-icon svg { width: 100%; height: 100%; }
+.captions { position: absolute; left: 60px; right: 60px; bottom: 150px; text-align: center; }
+.chunk { display: none; font-size: 68px; font-weight: 800; line-height: 1.5; text-shadow: 0 4px 24px rgba(0,0,0,.7); }
+.cw { color: #fff; padding: 0 4px; border-radius: 12px; }
+.cw.active { color: #0b1020; background: var(--accent); }
+.flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.tpl-phone-ui .el-text { order: 0; } .tpl-phone-ui .el-mockup { order: 1; }
