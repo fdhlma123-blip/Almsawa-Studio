@@ -8,3 +8,4 @@ projects/*/*.mp4
 projects/*/report.json
 projects/*/thumbnail.png
 *.layout.json
+outputs/

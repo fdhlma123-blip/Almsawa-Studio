@@ -6,6 +6,9 @@ Working and tested: Arabic-aware alignment (`tools/align.py`), word-anchored sce
 Also working: deterministic motion presets (`engine/presets.js`), seekable runtime (`engine/runtime.js`), templates `big-statement`, `phone-ui`, `chat-ui`, `statistics` (animated counter), `comparison`, word-by-word RTL captions, `flash_white` transition, `push_in` camera, composition builder and frame renderer (Playwright + FFmpeg) that produced a verified 1080x1920 H.264 demo.
 NOT built yet: templates (Browser UI, Timeline, Data Chart, Process, Before/After, Flow, Map, Code, AI interface, Hook, Outro), charts/diagrams, shader transitions, GSAP SplitText (the pure-JS presets cover word-level motion), HyperFrames/givemotion bake-off, real Tabler/Lucide icon import, Arabic fonts (demo used DejaVu Sans).
 
+## Studio (browser control panel)
+`python3 studio/server.py` then open http://127.0.0.1:8787 (see studio/README.md). Preview runs in the browser; voice ASR, rendering, music mixing and verification run on GitHub Actions.
+
 ## Try it
 ```
 python3 -m unittest discover -s tests -v

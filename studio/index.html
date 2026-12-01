@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Almsawa Studio</title>
+<style>
+:root{--bg:#0b1020;--card:#151d36;--line:#27345c;--fg:#fff;--mut:#9fb0d0;--acc:#ffb400;--ok:#3ddc97;--bad:#ff5470}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,"Noto Naskh Arabic",sans-serif}
+header{position:sticky;top:0;z-index:5;background:#0b1020ee;padding:10px 12px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+h1{font-size:18px;margin:0;color:var(--acc)}select,input,textarea,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+button{background:#22305a;cursor:pointer}button.pri{background:var(--acc);color:#111;font-weight:700;border:0}button:disabled{opacity:.5}
+nav{display:flex;gap:6px;padding:10px 12px;overflow-x:auto}nav button.on{background:var(--acc);color:#111;font-weight:700}
+main{padding:0 12px 80px;max-width:760px;margin:auto}section{display:none}section.on{display:block}
+textarea{width:100%;min-height:150px}textarea.code{direction:ltr;text-align:left;font:13px/1.5 ui-monospace,monospace;min-height:300px}
+label{display:block;margin:12px 0 4px;color:var(--mut);font-size:14px}.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+#log{white-space:pre-wrap;direction:ltr;text-align:left;background:#05080f;border:1px solid var(--line);border-radius:10px;padding:10px;font:12px/1.5 ui-monospace,monospace;margin:12px;max-height:200px;overflow:auto}
+.stage{direction:ltr;margin:auto;background:#000;border-radius:12px;overflow:hidden;border:1px solid var(--line)}.stage iframe{border:0;transform-origin:0 0;width:1080px;height:1920px;display:block}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:2px 10px;font-size:14px;cursor:pointer}
+.chip small{color:var(--acc);margin-inline-start:6px;direction:ltr;display:inline-block}
+.run{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0}
+.ok{color:var(--ok)}.bad{color:var(--bad)}video{width:100%;max-width:360px;border-radius:12px;background:#000;display:block;margin:8px auto}
+input[type=range]{width:100%;padding:0}.mut{color:var(--mut);font-size:14px}
+</style></head><body>
+<header><h1>Almsawa Studio</h1>
+<select id="proj"></select><button id="newp">＋ مشروع</button><span id="status" class="mut"></span></header>
+<nav id="tabs"><button data-t="content" class="on">المحتوى</button><button data-t="preview">المعاينة</button><button data-t="audio">الصوت والموسيقى</button><button data-t="render">التصيير</button></nav>
+<main>
+<section id="content" class="on">
+  <label>النص المنطوق (narration)</label><textarea id="narr" dir="rtl"></textarea>
+  <label>المشاهد (JSON) — اربط كل عنصر بكلمة في النص عبر <code>at.word</code></label>
+  <textarea id="scenes" class="code" spellcheck="false"></textarea>
+  <div class="row"><select id="snip"><option value="">＋ أضف مشهدًا من قالب…</option></select><button id="addsnip">أضف</button><button id="save" class="pri">حفظ</button></div>
+</section>
+<section id="preview">
+  <div class="row"><button id="refresh" class="pri">حدّث المعاينة</button><button id="play">▶ تشغيل</button><span id="pinfo" class="mut"></span></div>
+  <div class="stage" id="stage"><iframe id="frame"></iframe></div>
+  <input type="range" id="seek" min="0" max="10" step="0.01" value="0"><div class="mut" id="tnow">0.00s</div>
+  <audio id="aud" preload="auto"></audio>
+  <label>كلمات النص (المعرّفات للاستخدام في from_word / to_word / word_id)</label><div class="chips" id="words"></div>
+</section>
+<section id="audio">
+  <label>صوت التعليق (voice) — يُفرَّغ تلقائيًا في GitHub Actions</label>
+  <div class="row"><input type="file" id="fvoice" accept="audio/*"><button id="dvoice">حذف</button></div><div id="svoice" class="mut"></div>
+  <label>موسيقى الخلفية (اختياري) — تُدمج مع خفض تلقائي أثناء الكلام</label>
+  <div class="row"><input type="file" id="fmusic" accept="audio/*"><button id="dmusic">حذف</button></div><div id="smusic" class="mut"></div>
+  <p class="mut">بعد رفع الصوت يتحول التوقيت من «تقديري» إلى توقيت حقيقي عند التصيير على GitHub.</p>
+</section>
+<section id="render">
+  <div class="row"><button id="push">ادفع إلى GitHub</button><button id="go" class="pri">ادفع وشغّل التصيير</button></div>
+  <div class="row"><b>التشغيلات</b><button id="runs">تحديث</button></div><div id="runlist"></div>
+  <b>الفيديوهات المنزّلة</b><div id="vids"></div>
+</section>
+</main>
+<pre id="log"></pre>
+<script>
+const $=s=>document.querySelector(s); let cur=null, dur=0, playing=false;
+const SN={"big-statement":{scene:"statement",template:"big-statement",voice:{from_word:"w1",to_word:"w4"},elements:[{id:"t1",type:"text",text:"عبارة كبيرة",split:"words",preset:"kinetic_rise",at:{word_id:"w1"}}]},
+"phone-ui":{scene:"phone",template:"phone-ui",voice:{from_word:"w1",to_word:"w5"},elements:[{id:"t1",type:"text",text:"عنوان",split:"words",preset:"kinetic_rise",at:{word_id:"w2"}},{id:"ph",type:"mockup",preset:"scale_in",at:{word_id:"w3"}},{id:"ic",type:"icon",asset:"local:trash",preset:"draw_stroke",at:{word_id:"w4"}}],transition_out:{preset:"flash_white",duration:0.4}},
+"chat-ui":{scene:"chat",template:"chat-ui",voice:{from_word:"w1",to_word:"w5"},elements:[{id:"c1",type:"chat",preset:"none",step:0.9,at:{word_id:"w5"},messages:[{side:"me",text:"سؤال؟"},{side:"them",text:"إجابة."}]}]},
+"statistics":{scene:"stat",template:"statistics",voice:{from_word:"w1",to_word:"w5"},camera:{preset:"push_in",amount:0.05},elements:[{id:"s1",type:"stat",preset:"none",value:95,suffix:"%",label:"وصف الرقم",duration:1.6,at:{word_id:"w6"}}]},
+"comparison":{scene:"cmp",template:"comparison",voice:{from_word:"w1",to_word:"w5"},elements:[{id:"cmp",type:"compare",preset:"none",at:{word_id:"w7"},left:{title:"القديم",text:"..."},right:{title:"الجديد",text:"..."}}]}};
+for(const k in SN)$("#snip").add(new Option(k,k));
+const log=(t,bad)=>{const l=$("#log");l.textContent=t;l.style.color=bad?"#ff8aa0":"#cfe";};
+async function api(path,opt={}){const r=await fetch("/api/"+path,opt);let d;try{d=await r.json()}catch{d={}};if(!r.ok)throw new Error(d.error||r.status);return d;}
+const J=(m,b)=>({method:m,headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
+function busy(b,on){document.querySelectorAll("button").forEach(x=>x.disabled=on);$("#status").textContent=on?"…":"";}
+async function guard(fn){busy(0,1);try{await fn()}catch(e){log("خطأ: "+e.message,1)}finally{busy(0,0)}}
+$("#tabs").onclick=e=>{const t=e.target.dataset.t;if(!t)return;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b===e.target));document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===t));if(t==="render"){loadRuns();}};
+async function loadProjects(sel){const l=await api("projects");$("#proj").innerHTML="";l.forEach(n=>$("#proj").add(new Option(n,n)));if(sel)$("#proj").value=sel;if(l.length)await open($("#proj").value);}
+async function open(n){cur=n;const s=await api(`project/${n}/state`);$("#narr").value=s.content.narration;$("#scenes").value=JSON.stringify(s.content.scenes,null,2);$("#scenes").dataset.meta=JSON.stringify({title:s.content.title,fps:s.content.fps,size:s.content.size});showMedia(s);}
+function showMedia(s){$("#svoice").textContent=s.voice?("الحالي: "+s.voice):"لا يوجد صوت بعد";$("#smusic").textContent=s.music?("الحالية: "+s.music):"لا توجد موسيقى";}
+function collect(){let sc;try{sc=JSON.parse($("#scenes").value)}catch(e){throw new Error("JSON المشاهد غير صالح: "+e.message)}return {...JSON.parse($("#scenes").dataset.meta||"{}"),narration:$("#narr").value.trim(),scenes:sc};}
+async function save(){await api(`project/${cur}/content`,J("PUT",collect()));}
+$("#proj").onchange=()=>guard(()=>open($("#proj").value));
+$("#newp").onclick=()=>guard(async()=>{const n=prompt("اسم المشروع (إنجليزي صغير/أرقام/-)");if(!n)return;await api("projects",J("POST",{name:n}));await loadProjects(n);});
+$("#save").onclick=()=>guard(async()=>{await save();log("تم الحفظ")});
+$("#addsnip").onclick=()=>{const k=$("#snip").value;if(!k)return;let a=[];try{a=JSON.parse($("#scenes").value)}catch{log("JSON غير صالح، أصلحه أولًا",1);return}a.push(SN[k]);$("#scenes").value=JSON.stringify(a,null,2);};
+function fit(){const w=Math.min(innerWidth-24,420),s=w/1080;$("#stage").style.width=w+"px";$("#stage").style.height=(1920*s)+"px";$("#frame").style.transform=`scale(${s})`;}addEventListener("resize",fit);fit();
+function setT(t){$("#seek").value=t;$("#tnow").textContent=t.toFixed(2)+"s";try{$("#frame").contentWindow.seek(t)}catch{}}
+$("#seek").oninput=e=>{playing=false;$("#play").textContent="▶ تشغيل";$("#aud").pause();setT(+e.target.value)};
+$("#refresh").onclick=()=>guard(async()=>{await save();const r=await api(`project/${cur}/preview`,{method:"POST"});dur=r.duration;$("#seek").max=dur;
+ $("#frame").src=`/preview/${cur}/index.html?`+Date.now();await new Promise(r=>$("#frame").onload=r);await new Promise(r=>setTimeout(r,150));setT(0);
+ $("#pinfo").textContent=`${r.duration.toFixed(1)}ث — ${r.source}`;const s=await api(`project/${cur}/state`);$("#aud").src=s.voice?`/media/${cur}/voice?`+Date.now():"";
+ $("#words").innerHTML="";r.words.forEach(w=>{const c=document.createElement("span");c.className="chip";c.textContent=w.text;const m=document.createElement("small");m.textContent=w.id+" · "+w.start.toFixed(2);c.appendChild(m);c.onclick=()=>{playing=false;setT(w.start)};$("#words").appendChild(c)});
+ log((r.warnings.length?"تحذير: عناصر خارج نطاق مشاهدها: "+r.warnings.join(", ")+"\n":"")+(r.unmatched.length?"كلمات بتوقيت مُستنتج: "+r.unmatched.length:"المعاينة جاهزة"));});
+$("#play").onclick=()=>{if(!dur)return;playing=!playing;$("#play").textContent=playing?"⏸ إيقاف":"▶ تشغيل";const a=$("#aud");let t0=performance.now()-(+$("#seek").value)*1000;
+ if(playing&&a.src){a.currentTime=+$("#seek").value;a.play().catch(()=>{})}else a.pause();
+ (function tick(){if(!playing)return;let t=a.src&&!a.paused?a.currentTime:(performance.now()-t0)/1000;if(t>=dur){playing=false;$("#play").textContent="▶ تشغيل";a.pause();return}setT(t);requestAnimationFrame(tick)})();};
+async function upl(kind,f){if(!f)return;busy(0,1);try{const s=await (await fetch(`/api/project/${cur}/upload?kind=${kind}&filename=${encodeURIComponent(f.name)}`,{method:"POST",body:f})).json();if(s.error)throw new Error(s.error);showMedia(s);log("تم رفع الملف")}catch(e){log("خطأ: "+e.message,1)}finally{busy(0,0)}}
+$("#fvoice").onchange=e=>upl("voice",e.target.files[0]);$("#fmusic").onchange=e=>upl("music",e.target.files[0]);
+$("#dvoice").onclick=()=>guard(async()=>showMedia(await api(`project/${cur}/delete-media?kind=voice`,{method:"POST"})));$("#dmusic").onclick=()=>guard(async()=>showMedia(await api(`project/${cur}/delete-media?kind=music`,{method:"POST"})));
+$("#push").onclick=()=>guard(async()=>{await save();const r=await api(`project/${cur}/publish`,{method:"POST"});log(r.log)});
+$("#go").onclick=()=>guard(async()=>{await save();const r=await api(`project/${cur}/render`,{method:"POST"});log(r.log+"\nانتظر دقيقة ثم حدّث قائمة التشغيلات.")});
+async function loadRuns(){try{const l=await api("runs");$("#runlist").innerHTML="";l.forEach(r=>{const d=document.createElement("div");d.className="run";const st=r.status==="completed"?(r.conclusion==="success"?'<span class="ok">نجح</span>':'<span class="bad">'+r.conclusion+'</span>'):r.status;
+ d.innerHTML=`<span dir="ltr">#${r.databaseId} · ${r.createdAt.slice(5,16).replace("T"," ")}</span><span>${st}</span>`;
+ if(r.conclusion==="success"){const b=document.createElement("button");b.textContent="تنزيل";b.onclick=()=>guard(async()=>{const x=await api(`runs/${r.databaseId}/download`,{method:"POST"});showVids(x.files)});d.appendChild(b)}$("#runlist").appendChild(d)})}catch(e){log("خطأ: "+e.message,1)}}
+$("#runs").onclick=loadRuns;
+function showVids(files){$("#vids").innerHTML="";files.filter(f=>/\.mp4$/.test(f)).forEach(f=>{const v=document.createElement("video");v.controls=true;v.src="/outputs/"+f.split("/").map(encodeURIComponent).join("/");v.title=f;$("#vids").appendChild(v);const p=document.createElement("div");p.className="mut";p.dir="ltr";p.textContent=f;$("#vids").appendChild(p)});
+ const rep=files.find(f=>/report\.json$/.test(f));if(rep)fetch("/outputs/"+rep).then(r=>r.json()).then(j=>{log("فحص الجودة: "+(j.ok?"ناجح":"فيه إخفاقات")+"\n"+j.checks.filter(c=>!c.ok).map(c=>"✗ "+c.check+" "+c.detail).join("\n"),!j.ok)})}
+loadProjects().catch(e=>log("خطأ: "+e.message,1));
+</script></body></html>

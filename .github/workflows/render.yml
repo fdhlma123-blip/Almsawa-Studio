@@ -55,15 +55,18 @@ jobs:
         run: bash verify/check_fonts.sh
         continue-on-error: true   # remove once fonts/ is populated (Cairo, Noto Naskh Arabic, Inter)
 
-      - name: Word timestamps
+      - name: Word timestamps (faster-whisper, or estimated timing if no voice)
         run: |
           P=projects/${{ inputs.project }}
-          if [ -f "$P/voice.wav" ]; then
-            # multilingual model + explicit language (default small.en silently translates non-English audio)
-            npx --yes hyperframes@$HYPERFRAMES_VERSION transcribe "$P/voice.wav" --model small --language ar
-            # TODO: copy the produced transcript to $P/words.json (confirm output path on first run)
+          V=$(ls $P/voice.* 2>/dev/null | head -n1 || true)
+          if [ -n "$V" ]; then
+            pip install faster-whisper
+            python3 tools/transcribe.py "$V" -o "$P/words.json" --prompt-from "$P/content.json"
+          elif [ -f "$P/words.sample.json" ]; then
+            cp "$P/words.sample.json" "$P/words.json"
+          else
+            python3 tools/synth_words.py "$P/content.json" -o "$P/words.json"
           fi
-          [ -f "$P/words.json" ] || cp "$P/words.sample.json" "$P/words.json"
 
       - name: Build timeline
         run: python3 tools/align.py projects/${{ inputs.project }}/content.json projects/${{ inputs.project }}/words.json -o projects/${{ inputs.project }}/timeline.json
@@ -79,19 +82,32 @@ jobs:
       - name: Render preview (540x960)
         run: |
           P=projects/${{ inputs.project }}
-          A=""; [ -f "$P/voice.wav" ] && A="--audio $P/voice.wav"
+          V=$(ls $P/voice.* 2>/dev/null | head -n1 || true)
+          A=""; [ -n "$V" ] && A="--audio $V"
           python3 tools/render_frames.py $P/index.html $P/timeline.json --scale 0.5 $A -o $P/preview.mp4
 
       - name: Render final (1080x1920)
         run: |
           P=projects/${{ inputs.project }}
-          A=""; [ -f "$P/voice.wav" ] && A="--audio $P/voice.wav"
-          python3 tools/render_frames.py $P/index.html $P/timeline.json $A -o $P/final.mp4
+          V=$(ls $P/voice.* 2>/dev/null | head -n1 || true)
+          A=""; [ -n "$V" ] && A="--audio $V"
+          python3 tools/render_frames.py $P/index.html $P/timeline.json $A -o $P/final_raw.mp4
+
+      - name: Master audio (loudness + optional music with ducking)
+        run: |
+          P=projects/${{ inputs.project }}
+          V=$(ls $P/voice.* 2>/dev/null | head -n1 || true)
+          M=$(ls $P/music.* 2>/dev/null | head -n1 || true)
+          if [ -n "$V" ]; then
+            python3 tools/finalize.py $P/final_raw.mp4 -o $P/final.mp4 ${M:+--music $M}
+          else
+            mv $P/final_raw.mp4 $P/final.mp4
+          fi
 
       - name: Verify final video
         run: |
           P=projects/${{ inputs.project }}
-          F=""; [ -f "$P/voice.wav" ] || F="--allow-no-voice"
+          F=""; ls $P/voice.* >/dev/null 2>&1 || F="--allow-no-voice"
           python3 verify/verify_video.py $P/final.mp4 --timeline $P/timeline.json --report $P/report.json $F
 
       - name: Thumbnail
@@ -105,7 +121,8 @@ jobs:
         with:
           name: ${{ inputs.project }}-${{ inputs.engine }}
           path: |
-            projects/${{ inputs.project }}/*.mp4
+            projects/${{ inputs.project }}/final.mp4
+            projects/${{ inputs.project }}/preview.mp4
             projects/${{ inputs.project }}/thumbnail.png
             projects/${{ inputs.project }}/final.mp4.layout.json
             projects/${{ inputs.project }}/timeline.json
