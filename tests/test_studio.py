@@ -39,6 +39,10 @@ class StudioAPI(unittest.TestCase):
         self.assertEqual(json.loads(b)["voice"], "voice.mp3")
         self.assertEqual(call(self.base, "POST", f"/api/project/{NAME}/upload?kind=voice&filename=evil.exe", raw=b"x")[0], 400)
         c, b = call(self.base, "POST", f"/api/project/{NAME}/delete-media?kind=voice"); self.assertIsNone(json.loads(b)["voice"])
+        self.assertEqual(call(self.base, "PUT", f"/api/project/{NAME}/brief", {"brief": "فكرة عن الأمان الرقمي"})[0], 200)
+        self.assertEqual(json.loads(call(self.base, "GET", f"/api/project/{NAME}/state")[1])["brief"].strip(), "فكرة عن الأمان الرقمي")
+        c, b = call(self.base, "POST", f"/api/project/{NAME}/direct?seed=3"); self.assertEqual(c, 200); self.assertTrue(json.loads(b)["scenes"])
+        self.assertEqual(call(self.base, "PUT", f"/api/project/{NAME}/brief", {"brief": 5})[0], 400)
 
     def test_path_traversal_blocked(self):
         for p in ("/preview/demo/..%2F..%2Fstudio%2Fserver.py", "/outputs/..%2Fstudio%2Fserver.py", "/preview/..%2F/x", "/media/demo/..%2Fcontent"):

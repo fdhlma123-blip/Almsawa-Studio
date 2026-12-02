@@ -48,6 +48,9 @@ jobs:
       - name: Unit tests
         run: python3 -m unittest discover -s tests -v
 
+      - name: Auto-direct scenes if empty
+        run: python3 tools/director.py projects/${{ inputs.project }}/content.json --if-empty
+
       - name: Validate project
         run: python3 verify/check_assets.py projects/${{ inputs.project }}/content.json
 

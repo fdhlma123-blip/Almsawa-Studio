@@ -9,17 +9,14 @@ from urllib.parse import urlparse, parse_qs, unquote
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-import align, synth_words as sw          # noqa: E402
+import align, synth_words as sw, director as dr          # noqa: E402
 
 PROJECTS, OUTPUTS, STUDIO = ROOT / "projects", ROOT / "outputs", ROOT / "studio"
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}$")
 AUDIO_EXT = {".wav", ".mp3", ".m4a", ".ogg", ".aac", ".opus", ".flac"}
 MAX_UPLOAD = 90 * 1024 * 1024            # GitHub rejects files >100MB
 STARTER = {"title": "فيديو جديد", "fps": 30, "size": [1080, 1920],
-           "narration": "اكتب النص هنا. هذه جملة تجريبية للمعاينة.",
-           "scenes": [{"scene": "intro", "template": "big-statement", "voice": {"from_word": "w1", "to_word": "w4"},
-                       "elements": [{"id": "t1", "type": "text", "text": "اكتب النص هنا", "split": "words",
-                                     "preset": "kinetic_rise", "at": {"word": "اكتب"}}]}]}
+           "narration": "اكتب النص هنا. هذه جملة تجريبية للمعاينة.", "scenes": []}
 lock = threading.Lock()
 
 
@@ -51,7 +48,8 @@ def project_state(name):
     if not d.exists():
         raise ApiError("المشروع غير موجود", 404)
     v, m = media(name, "voice"), media(name, "music")
-    return {"name": name, "content": json.loads((d / "content.json").read_text(encoding="utf-8")),
+    bf = d / "brief.txt"
+    return {"name": name, "content": json.loads((d / "content.json").read_text(encoding="utf-8")), "brief": bf.read_text(encoding="utf-8") if bf.exists() else "",
             "voice": v.name if v else None, "music": m.name if m else None,
             "has_real_words": (d / "words.json").exists()}
 
@@ -59,6 +57,8 @@ def project_state(name):
 def build_preview(name):
     d = pdir(name)
     content = json.loads((d / "content.json").read_text(encoding="utf-8"))
+    if not content.get("scenes"):                       # nothing designed yet: let the rule-based director decide
+        content["scenes"] = dr.direct(content.get("narration", ""), seed=0)
     words_path = d / "words.json"
     if words_path.exists():
         asr, source = json.loads(words_path.read_text(encoding="utf-8")), "words.json (تفريغ حقيقي)"
@@ -184,6 +184,15 @@ class H(BaseHTTPRequestHandler):
                     raise ApiError("المحتوى يحتاج narration (نص) وscenes (قائمة)")
                 (pdir(name) / "content.json").write_text(json.dumps(c, ensure_ascii=False, indent=2), encoding="utf-8")
                 return self.send(200, {"ok": True})
+            if method == "PUT" and action == "brief":
+                b = json.loads(self.body()).get("brief", "")
+                if not isinstance(b, str) or len(b) > 20000: raise ApiError("نص غير صالح")
+                (pdir(name) / "brief.txt").write_text(b.strip() + "\n", encoding="utf-8")
+                return self.send(200, {"ok": True})
+            if method == "POST" and action == "direct":
+                c = json.loads((pdir(name) / "content.json").read_text(encoding="utf-8"))
+                seed = int((q.get("seed") or ["0"])[0])
+                return self.send(200, {"scenes": dr.direct(c.get("narration", ""), seed)})
             if method == "POST" and action == "upload":
                 kind = (q.get("kind") or [""])[0]; ext = Path((q.get("filename") or [""])[0]).suffix.lower()
                 if kind not in ("voice", "music") or ext not in AUDIO_EXT: raise ApiError("نوع الملف غير مدعوم")

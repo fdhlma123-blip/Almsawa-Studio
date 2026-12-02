@@ -1,0 +1,103 @@
+name: produce
+# Push projects/<name>/brief.txt  ->  AI writes the script + design, TTS makes the voice, the video is built, verified and uploaded.
+on:
+  push:
+    paths:
+      - "projects/*/brief.txt"
+  workflow_dispatch:
+    inputs:
+      project:
+        description: "project folder under projects/ (must contain brief.txt)"
+        required: true
+      model:
+        description: "local LLM on the runner"
+        type: choice
+        options: [qwen2.5-7b, qwen2.5-3b, none]
+        default: qwen2.5-7b
+
+jobs:
+  produce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+        env: { GIT_LFS_SKIP_SMUDGE: "1" }
+
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+
+      - name: Which projects?
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "PROJECTS=${{ inputs.project }}" >> $GITHUB_ENV
+          else
+            BEFORE="${{ github.event.before }}"
+            if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BEFORE" 2>/dev/null; then BEFORE=$(git rev-parse HEAD^ 2>/dev/null || git rev-parse HEAD); fi
+            echo "PROJECTS=$(git diff --name-only $BEFORE HEAD -- 'projects/*/brief.txt' | cut -d/ -f2 | sort -u | tr '\n' ' ')" >> $GITHUB_ENV
+          fi
+          case "${{ inputs.model }}" in
+            qwen2.5-3b) echo "MODEL_REPO=Qwen/Qwen2.5-3B-Instruct-GGUF" >> $GITHUB_ENV ;;
+            none)       echo "MODEL_REPO=" >> $GITHUB_ENV ;;
+            *)          echo "MODEL_REPO=Qwen/Qwen2.5-7B-Instruct-GGUF" >> $GITHUB_ENV ;;
+          esac
+
+      - name: System deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-noto-core espeak-ng
+          mkdir -p ~/.fonts && cp -r fonts/* ~/.fonts/ 2>/dev/null || true
+          fc-cache -f
+          if [ "$(lsb_release -rs)" = "24.04" ]; then echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns; fi
+
+      - name: Python deps
+        run: |
+          pip install playwright edge-tts faster-whisper huggingface_hub
+          playwright install --with-deps chromium
+
+      - name: Cache models
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/models
+            ~/.cache/huggingface
+          key: models-${{ env.MODEL_REPO }}-v1
+
+      - name: Install llama.cpp (CPU wheel, falls back to building)
+        if: env.MODEL_REPO != ''
+        continue-on-error: true
+        run: |
+          pip install llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu \
+            || pip install llama-cpp-python
+
+      - name: Download model
+        if: env.MODEL_REPO != ''
+        continue-on-error: true
+        run: |
+          python - <<'PY'
+          import os
+          from huggingface_hub import snapshot_download
+          snapshot_download(repo_id=os.environ["MODEL_REPO"], allow_patterns=["*q4_k_m*.gguf"], local_dir=os.path.expanduser("~/models"))
+          PY
+          ls -la ~/models
+
+      - name: Produce
+        run: |
+          for P in $PROJECTS; do
+            echo "::group::produce $P"
+            python3 tools/produce.py --project "$P" $( [ -z "$MODEL_REPO" ] && echo "--llm off" )
+            echo "::endgroup::"
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: videos
+          path: |
+            projects/*/final.mp4
+            projects/*/thumbnail.png
+            projects/*/report.json
+            projects/*/build_log.json
+            projects/*/plan.json
+            projects/*/narration.txt
+          if-no-files-found: warn

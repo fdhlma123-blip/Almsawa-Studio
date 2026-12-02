@@ -9,3 +9,5 @@ projects/*/report.json
 projects/*/thumbnail.png
 *.layout.json
 outputs/
+projects/*/final_raw.mp4
+projects/*/preview.mp4

@@ -25,10 +25,17 @@ input[type=range]{width:100%;padding:0}.mut{color:var(--mut);font-size:14px}
 <nav id="tabs"><button data-t="content" class="on">المحتوى</button><button data-t="preview">المعاينة</button><button data-t="audio">الصوت والموسيقى</button><button data-t="render">التصيير</button></nav>
 <main>
 <section id="content" class="on">
+  <div style="background:#151d36;border:1px solid #ffb40066;border-radius:12px;padding:10px 12px;margin:10px 0">
+    <b>🚀 إنتاج تلقائي كامل</b>
+    <div class="mut">اكتب فكرتك أو نصك الكامل. عند الرفع يكتب الذكاء الاصطناعي في GitHub النص والتصميم والصوت ويبني الفيديو.</div>
+    <textarea id="brief" dir="rtl" style="min-height:110px" placeholder="مثال: فيديو عن فوائد بناء تطبيق من الهاتف"></textarea>
+    <div class="row"><button id="autogo" class="pri">ارفع وابدأ الإنتاج</button></div>
+  </div>
+  <b>تحرير يدوي (اختياري)</b>
   <label>النص المنطوق (narration)</label><textarea id="narr" dir="rtl"></textarea>
   <label>المشاهد (JSON) — اربط كل عنصر بكلمة في النص عبر <code>at.word</code></label>
   <textarea id="scenes" class="code" spellcheck="false"></textarea>
-  <div class="row"><select id="snip"><option value="">＋ أضف مشهدًا من قالب…</option></select><button id="addsnip">أضف</button><button id="save" class="pri">حفظ</button></div>
+  <div class="row"><button id="autodir">ولّد المشاهد تلقائيًا (محلي)</button><select id="snip"><option value="">＋ أضف مشهدًا من قالب…</option></select><button id="addsnip">أضف</button><button id="save" class="pri">حفظ</button></div>
 </section>
 <section id="preview">
   <div class="row"><button id="refresh" class="pri">حدّث المعاينة</button><button id="play">▶ تشغيل</button><span id="pinfo" class="mut"></span></div>
@@ -66,13 +73,15 @@ function busy(b,on){document.querySelectorAll("button").forEach(x=>x.disabled=on
 async function guard(fn){busy(0,1);try{await fn()}catch(e){log("خطأ: "+e.message,1)}finally{busy(0,0)}}
 $("#tabs").onclick=e=>{const t=e.target.dataset.t;if(!t)return;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b===e.target));document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===t));if(t==="render"){loadRuns();}};
 async function loadProjects(sel){const l=await api("projects");$("#proj").innerHTML="";l.forEach(n=>$("#proj").add(new Option(n,n)));if(sel)$("#proj").value=sel;if(l.length)await open($("#proj").value);}
-async function open(n){cur=n;const s=await api(`project/${n}/state`);$("#narr").value=s.content.narration;$("#scenes").value=JSON.stringify(s.content.scenes,null,2);$("#scenes").dataset.meta=JSON.stringify({title:s.content.title,fps:s.content.fps,size:s.content.size});showMedia(s);}
+async function open(n){cur=n;const s=await api(`project/${n}/state`);$("#narr").value=s.content.narration;$("#brief").value=s.brief||"";$("#scenes").value=JSON.stringify(s.content.scenes,null,2);$("#scenes").dataset.meta=JSON.stringify({title:s.content.title,fps:s.content.fps,size:s.content.size});showMedia(s);}
 function showMedia(s){$("#svoice").textContent=s.voice?("الحالي: "+s.voice):"لا يوجد صوت بعد";$("#smusic").textContent=s.music?("الحالية: "+s.music):"لا توجد موسيقى";}
 function collect(){let sc;try{sc=JSON.parse($("#scenes").value)}catch(e){throw new Error("JSON المشاهد غير صالح: "+e.message)}return {...JSON.parse($("#scenes").dataset.meta||"{}"),narration:$("#narr").value.trim(),scenes:sc};}
 async function save(){await api(`project/${cur}/content`,J("PUT",collect()));}
 $("#proj").onchange=()=>guard(()=>open($("#proj").value));
 $("#newp").onclick=()=>guard(async()=>{const n=prompt("اسم المشروع (إنجليزي صغير/أرقام/-)");if(!n)return;await api("projects",J("POST",{name:n}));await loadProjects(n);});
 $("#save").onclick=()=>guard(async()=>{await save();log("تم الحفظ")});
+$("#autodir").onclick=()=>guard(async()=>{await save();const r=await api(`project/${cur}/direct?seed=`+Math.floor(Math.random()*1000),{method:"POST"});$("#scenes").value=JSON.stringify(r.scenes,null,2);log("تم توليد "+r.scenes.length+" مشاهد — اضغط حفظ ثم المعاينة")});
+$("#autogo").onclick=()=>guard(async()=>{const b=$("#brief").value.trim();if(!b)throw new Error("اكتب الفكرة أو النص أولًا");await save();await api(`project/${cur}/brief`,J("PUT",{brief:b}));const r=await api(`project/${cur}/publish`,{method:"POST"});log(r.log+"\nبدأ الإنتاج التلقائي على GitHub. تابع تبويب التصيير بعد دقائق.")});
 $("#addsnip").onclick=()=>{const k=$("#snip").value;if(!k)return;let a=[];try{a=JSON.parse($("#scenes").value)}catch{log("JSON غير صالح، أصلحه أولًا",1);return}a.push(SN[k]);$("#scenes").value=JSON.stringify(a,null,2);};
 function fit(){const w=Math.min(innerWidth-24,420),s=w/1080;$("#stage").style.width=w+"px";$("#stage").style.height=(1920*s)+"px";$("#frame").style.transform=`scale(${s})`;}addEventListener("resize",fit);fit();
 function setT(t){$("#seek").value=t;$("#tnow").textContent=t.toFixed(2)+"s";try{$("#frame").contentWindow.seek(t)}catch{}}

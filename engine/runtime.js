@@ -5,6 +5,7 @@
   const stage = document.getElementById('stage');
   const reg = { scenes: [], elements: [] };
   const oc = p => 1 - Math.pow(1 - p, 3);
+  const DASH_SEL = 'path,circle,line,polyline,rect,ellipse,polygon';
 
   function el(tag, cls, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (parent) parent.appendChild(e); return e; }
 
@@ -15,6 +16,7 @@
     if (spec.type === 'text') {
       const mode = spec.split || 'words';
       fx.setAttribute('dir', 'rtl');
+      if (scene.template === 'big-statement' || scene.template === 'icon-statement') { const L = spec.text.length; fx.style.fontSize = (L <= 16 ? 128 : L <= 28 ? 104 : L <= 44 ? 86 : 72) + 'px'; }
       if (mode === 'words') {            // split by WORDS only: splitting Arabic by letters breaks joining
         words = spec.text.split(/\s+/).filter(Boolean).map(w => { const s = el('span', 'w', fx); s.textContent = w; fx.appendChild(document.createTextNode(' ')); return s; });
       } else fx.textContent = spec.text;
@@ -35,6 +37,13 @@
       update = t => { const p = clamp((t - spec.start) / (spec.duration || 1.2)); let txt = String(Math.round(spec.value * oc(p)));
         if (spec.digits === 'arabic') txt = toAr(txt);
         num.textContent = ''; const b = document.createElement('bdi'); b.setAttribute('dir', 'ltr'); b.textContent = (spec.prefix || '') + txt + (spec.suffix || ''); num.appendChild(b); };
+    } else if (spec.type === 'steps') {
+      fx.classList.add('steps');
+      const rows = spec.items.map((it, i) => { const r = el('div', 'stp', fx); const ic = el('div', 'ic', r); ic.innerHTML = ICONS[spec.id + '.' + i] || '';
+        const tx = el('div', 'tx', r); tx.setAttribute('dir', 'rtl'); tx.textContent = it.text; return { r, ic }; });
+      update = t => rows.forEach((o, i) => { const it = spec.items[i], s0 = it.start !== undefined ? it.start : spec.start + i * 0.7, p = clamp((t - s0) / 0.5);
+        o.r.style.opacity = p <= 0 ? 0 : oc(p); o.r.style.transform = `translateX(${70 * (1 - oc(p))}px)`;
+        o.ic.querySelectorAll(DASH_SEL).forEach(x => { x.style.strokeDasharray = 1; x.style.strokeDashoffset = 1 - p; }); });
     } else if (spec.type === 'compare') {
       fx.classList.add('compare');
       const cards = ['left', 'right'].map(k => { const c = el('div', 'card ' + k, fx); c.setAttribute('dir', 'rtl');
@@ -46,10 +55,14 @@
 
   function buildScene(sc) {
     const root = el('div', `scene tpl-${sc.template}`, stage);
+    if (sc.accent) root.style.setProperty('--accent', sc.accent);
+    const layer = el('div', 'shapes', root);
+    const shapes = (sc.shapes || []).map(sh => { const d = el('div', 'shp ' + sh.kind, layer);
+      const sz = sh.size || 300; d.style.width = d.style.height = sz + 'px'; d.style.left = `calc(${sh.x}% - ${sz / 2}px)`; d.style.top = `calc(${sh.y}% - ${sz / 2}px)`; return { d, sh }; });
     const inner = el('div', 'scene-inner', root);
     const els = sc.elements.map(e => buildElement(e, sc, inner));
     els.forEach(e => reg.elements.push(e));
-    reg.scenes.push({ sc, root, inner, els });
+    reg.scenes.push({ sc, root, inner, els, shapes });
   }
   TL.scenes.forEach(buildScene);
 
@@ -65,18 +78,20 @@
     if (st.x) t.push(`translateX(${st.x}px)`); if (st.y) t.push(`translateY(${st.y}px)`);
     if (st.s !== undefined) t.push(`scale(${st.s})`); if (st.rot) t.push(`rotate(${st.rot}deg)`);
     node.style.transform = t.join(' ');
-    if (st.dash !== undefined) node.querySelectorAll('path,circle,line,polyline').forEach(p => { p.style.strokeDasharray = 1; p.style.strokeDashoffset = st.dash; });
+    if (st.dash !== undefined) node.querySelectorAll(DASH_SEL).forEach(p => { p.style.strokeDasharray = 1; p.style.strokeDashoffset = st.dash; });
   }
 
   window.seek = function (t) {
     let flashO = 0;
-    reg.scenes.forEach(({ sc, root, inner, els }) => {
+    reg.scenes.forEach(({ sc, root, inner, els, shapes }) => {
       const on = t >= sc.start && t < sc.end;
       root.style.display = on ? 'flex' : 'none';
       if (!on) return;
       const cam = sc.camera ? (cameras[sc.camera.preset] || cameras.none) : cameras.none;
       const sp = clamp((t - sc.start) / Math.max(0.001, sc.end - sc.start));
       inner.style.transform = `scale(${cam(sp, (sc.camera && sc.camera.amount) || 0.05)})`;
+      shapes.forEach(({ d, sh }, i) => { const w = (sh.speed || 0.5) * 2 * Math.PI / 7, ph = sh.phase || i;
+        d.style.transform = `translate(${Math.cos(t * w + ph) * 26}px, ${Math.sin(t * w + ph) * 34}px) rotate(${(t - sc.start) * (sh.speed || 0.5) * 12}deg)`; });
       els.forEach(e => {
         const p = clamp((t - e.start) / e.dur);
         if (t < e.start) { e.fx.style.opacity = 0; if (e.words) e.words.forEach(w => w.style.opacity = 0); return; }
@@ -88,11 +103,9 @@
           e.words.forEach((w, i) => { const wp = clamp((t - e.start - i * per) / Math.max(0.05, e.dur * 0.5)); apply(w, pr(wp)); });
         } else apply(e.fx, pr(p));
       });
-      if (sc.transition_out) {
-        const d = sc.transition_out.duration || 0.4, k = transitions[sc.transition_out.preset];
-        if (k && t > sc.end - d) flashO = Math.max(flashO, k(clamp((t - (sc.end - d)) / d)));
-      }
     });
+    reg.scenes.forEach(({ sc }) => { if (!sc.transition_out) return; const d = sc.transition_out.duration || 0.5, k = transitions[sc.transition_out.preset];
+      if (k && Math.abs(t - sc.end) <= d / 2) { const r = k(clamp((t - (sc.end - d / 2)) / d), sc.transition_out); flash.style.background = r.c; flash.style.transform = `translate(${r.x || 0}%, ${r.y || 0}%)`; flashO = Math.max(flashO, r.o); } });
     flash.style.opacity = flashO;
     capEls.forEach(({ ch, d, ws }) => {
       const idx = capEls.findIndex(c => c.d === d), nxt = capEls[idx + 1];

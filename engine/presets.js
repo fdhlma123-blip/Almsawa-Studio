@@ -21,9 +21,15 @@
     pull_out: (p, amt) => 1 + amt * (1 - p),
     none: () => 1,
   };
-  const transitions = {   // overlay opacity over time p in 0..1 of the transition window
-    flash_white: p => Math.sin(Math.PI * p),
-    fade_black: p => p,
+  // p in 0..1 across a window centred on the boundary between two scenes: cover (p<.5) then uncover (p>.5)
+  const transitions = {
+    flash_white: p => ({ o: Math.sin(Math.PI * p), c: '#fff', x: 0 }),
+    fade_black:  p => ({ o: Math.sin(Math.PI * p), c: '#000', x: 0 }),
+    dip_color:   p => ({ o: Math.sin(Math.PI * p), c: 'var(--accent)', x: 0 }),
+    wipe_accent: p => ({ o: 1, c: 'var(--accent)', x: p < 0.5 ? 100 - 200 * p : -200 * (p - 0.5) }),
+    wipe_custom: (p, tr) => { const pos = p < 0.5 ? 100 - 200 * p : -200 * (p - 0.5), d = (tr && tr.direction) || 'left';
+      return { o: 1, c: (tr && tr.color) || '#ffb400', x: d === 'left' ? pos : d === 'right' ? -pos : 0, y: d === 'up' ? pos : d === 'down' ? -pos : 0 }; },
+    wipe_dark:   p => ({ o: 1, c: '#05070f', x: p < 0.5 ? -100 + 200 * p : 200 * (p - 0.5) }),
   };
   root.MEFM_PRESETS = { presets, cameras, transitions, clamp };
 })(typeof window !== 'undefined' ? window : globalThis);

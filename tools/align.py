@@ -80,6 +80,8 @@ def build(content, asr):
         for el in sc2.get("elements", []):
             el["start"] = resolve(el.get("at", {"time": s0}), words, (s0, s1))
             el.setdefault("duration", 0.8)
+            for it in el.get("items", []):
+                it["start"] = resolve(it.get("at", {"time": el["start"]}), words, (s0, s1))
             if el["start"] < s0 - 0.5 or el["start"] > s1 + pad:
                 el["warning"] = "anchor outside scene range"
         scenes.append(sc2)
